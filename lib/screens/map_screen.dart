@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../services/api_service.dart';
 import '../models/location_data.dart';
 import '../services/tracker_service.dart';
+import '../widgets/osm_layers.dart';
 
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
@@ -46,12 +47,16 @@ class _MapScreenState extends State<MapScreen>
 
   void _centerOnMe() {
     final myLoc = TrackerService.lastLocation;
-    if (myLoc != null) {
-      _mapController.move(
-        LatLng(myLoc.latitude, myLoc.longitude),
-        16.0,
+    if (myLoc == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Waiting for the first GPS fix…')),
       );
+      return;
     }
+    _mapController.move(
+      LatLng(myLoc.latitude, myLoc.longitude),
+      16.0,
+    );
   }
 
   @override
@@ -112,13 +117,11 @@ class _MapScreenState extends State<MapScreen>
             options: MapOptions(
               initialCenter: center,
               initialZoom: 15.0,
+              minZoom: Osm.minZoom,
+              maxZoom: Osm.maxZoom,
             ),
             children: [
-              TileLayer(
-                urlTemplate:
-                    'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.gpstracker.app',
-              ),
+              const OsmTileLayer(),
               if (myLoc != null)
                 MarkerLayer(
                   markers: [
@@ -189,6 +192,8 @@ class _MapScreenState extends State<MapScreen>
                   );
                 }).toList(),
               ),
+              // OSM requires visible attribution wherever its tiles are shown.
+              const OsmAttribution(),
             ],
           ),
           Positioned(

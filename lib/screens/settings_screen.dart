@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../services/tracker_service.dart';
+import '../widgets/server_url_field.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -24,7 +25,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
       TrackerService.stopTracking();
     }
     ApiService.logout();
-    Navigator.pushReplacementNamed(context, '/');
+    Navigator.pushReplacementNamed(context, '/login');
+  }
+
+  /// Persist the URL field and move the app to that server from now on.
+  Future<void> _saveServerUrl() async {
+    final previous = ApiService.baseUrl;
+    await ApiService.saveBaseUrl(_urlController.text);
+    if (!mounted) return;
+
+    final saved = ApiService.baseUrl;
+    // Show what was actually stored (normalized, no trailing slash).
+    _urlController.text = saved;
+    setState(() {});
+
+    if (saved != previous && TrackerService.isTracking) {
+      // The background isolate got the old address when tracking started, so a
+      // change has to stop it instead of posting to the wrong host.
+      await TrackerService.stopTracking();
+      if (!mounted) return;
+      setState(() {});
+      _showMessage('Saved $saved. Tracking stopped - start it again.');
+      return;
+    }
+    _showMessage('Server URL saved: $saved');
+  }
+
+  void _showMessage(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   @override
@@ -41,59 +69,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Server URL',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _urlController,
-              decoration: InputDecoration(
-                hintText: 'https://your-server.com',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.save),
-                  onPressed: () {
-                    ApiService.setBaseUrl(_urlController.text.trim());
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Server URL updated')),
-                    );
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Current: ${ApiService.baseUrl}',
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-            const SizedBox(height: 30),
-
-            const Text(
-              'Info',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(16),
+            // The info card grows with the font scale, so let the content scroll
+            // instead of overflowing on a small phone; Logout stays pinned.
+            Expanded(
+              child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('• GPS runs in background even when screen is off'),
-                    SizedBox(height: 4),
-                    Text('• A notification will show while tracking'),
-                    SizedBox(height: 4),
-                    Text('• Location data is sent to your server'),
-                    SizedBox(height: 4),
-                    Text('• Switch between Tracker, Map, and Settings tabs'),
+                    const Text(
+                      'Server URL',
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    ServerUrlField(controller: _urlController),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Current: ${ApiService.baseUrl}',
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.grey),
+                          ),
+                        ),
+                        FilledButton.icon(
+                          key: const Key('save-server-url'),
+                          onPressed: _saveServerUrl,
+                          icon: const Icon(Icons.save, size: 18),
+                          label: const Text('Save'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 30),
+                    const Text(
+                      'Info',
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    const Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                                '• GPS runs in background even when screen is off'),
+                            SizedBox(height: 4),
+                            Text('• A notification will show while tracking'),
+                            SizedBox(height: 4),
+                            Text('• Location data is sent to your server'),
+                            SizedBox(height: 4),
+                            Text(
+                                '• Switch between Tracker, Map, and Settings tabs'),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
-            const Spacer(),
 
             // Logout button
             SizedBox(

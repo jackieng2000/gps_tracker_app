@@ -1,7 +1,6 @@
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:geolocator/geolocator.dart';
 import 'api_service.dart';
-import '../models/location_data.dart';
 
 @pragma('vm:entry-point')
 void gpsTaskHandler() {
@@ -21,9 +20,11 @@ class GpsTaskHandler extends TaskHandler {
       ),
     ).then((position) async {
       // Read session cookie and base URL from package storage
-      final sessionCookie = await FlutterForegroundTask.getData<String>(key: 'session_cookie');
-      final baseUrl = await FlutterForegroundTask.getData<String>(key: 'base_url')
-          ?? 'https://refurbish-vertical-ramrod.ngrok-free.dev';
+      final sessionCookie =
+          await FlutterForegroundTask.getData<String>(key: 'session_cookie');
+      final baseUrl =
+          await FlutterForegroundTask.getData<String>(key: 'base_url') ??
+              ApiService.defaultBaseUrl;
 
       // Send using raw method with explicit session
       final success = await ApiService.sendLocationRaw(
@@ -37,12 +38,18 @@ class GpsTaskHandler extends TaskHandler {
 
       if (success) {
         // Save data for UI to read
-        await FlutterForegroundTask.saveData(key: 'last_lat', value: position.latitude);
-        await FlutterForegroundTask.saveData(key: 'last_lng', value: position.longitude);
-        await FlutterForegroundTask.saveData(key: 'last_accuracy', value: position.accuracy);
-        await FlutterForegroundTask.saveData(key: 'last_altitude', value: position.altitude ?? 0);
-        final count = await FlutterForegroundTask.getData<int>(key: 'update_count') ?? 0;
-        await FlutterForegroundTask.saveData(key: 'update_count', value: count + 1);
+        await FlutterForegroundTask.saveData(
+            key: 'last_lat', value: position.latitude);
+        await FlutterForegroundTask.saveData(
+            key: 'last_lng', value: position.longitude);
+        await FlutterForegroundTask.saveData(
+            key: 'last_accuracy', value: position.accuracy);
+        await FlutterForegroundTask.saveData(
+            key: 'last_altitude', value: position.altitude);
+        final count =
+            await FlutterForegroundTask.getData<int>(key: 'update_count') ?? 0;
+        await FlutterForegroundTask.saveData(
+            key: 'update_count', value: count + 1);
       }
     }).catchError((_) {});
   }
